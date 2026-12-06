@@ -21,7 +21,7 @@
         />
         <menuitem
             id="rec_rule"
-            name="📑 Access Rights"
+            name="🔐 Access Rights"
             action="base.ir_access_action"
             sequence="20"
         />

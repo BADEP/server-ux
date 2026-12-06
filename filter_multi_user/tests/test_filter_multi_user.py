@@ -115,3 +115,50 @@ class TestFilterMultiUser(common.TransactionCase):
             self.assertTrue(test_filter.with_user(self.user_2).name)
         test_filter.invalidate_recordset()
         self.assertTrue(test_filter.with_user(self.user_3).name)
+
+    def test_05_create_keeps_user_ids(self):
+        """When neither manual_user_ids nor group_ids is set, the user_ids
+        given at creation (the filter creator in the web client) are kept."""
+        test_filter = self.filter_model.create(
+            {
+                "name": "Test filter",
+                "model_id": "ir.filters",
+                "user_ids": [Command.set(self.user_1.ids)],
+            }
+        )
+        self.assertEqual(test_filter.user_ids, self.user_1)
+        test_filter.invalidate_recordset()
+        with self.assertRaises(AccessError):
+            self.assertTrue(test_filter.with_user(self.user_2).name)
+
+    def test_06_group_filter_implied_group(self):
+        """Members who get the group through an implied group can read the filter."""
+        group_implying = self.env["res.groups"].create(
+            {
+                "name": "Test Implying Group",
+                "implied_ids": [Command.link(self.group_private.id)],
+            }
+        )
+        user_4 = self._create_user("user_4", [self.group_user, group_implying])
+        test_filter = self.filter_model.create(
+            {
+                "name": "Test filter",
+                "model_id": "ir.filters",
+                "group_ids": [Command.set(self.group_private.ids)],
+            }
+        )
+        self.assertIn(user_4, test_filter.user_ids)
+        self.assertTrue(test_filter.with_user(user_4).name)
+
+    def test_07_group_filter_without_members(self):
+        """A group nobody belongs to hides the filter instead of making it public."""
+        group_empty = self.env["res.groups"].create({"name": "Test Empty Group"})
+        test_filter = self.filter_model.create(
+            {
+                "name": "Test filter",
+                "model_id": "ir.filters",
+                "group_ids": [Command.set(group_empty.ids)],
+            }
+        )
+        with self.assertRaises(AccessError):
+            self.assertTrue(test_filter.with_user(self.user_1).name)

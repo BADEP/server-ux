@@ -23,7 +23,9 @@ class IrFilters(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         records = super().create(vals_list)
-        records._sync_user_ids()
+        records.filtered(
+            lambda rec: rec.manual_user_ids or rec.group_ids
+        )._sync_user_ids()
         return records
 
     def write(self, vals):
@@ -34,4 +36,8 @@ class IrFilters(models.Model):
 
     def _sync_user_ids(self):
         for rec in self:
-            rec.user_ids = rec.manual_user_ids | rec.group_ids.user_ids
+            users = rec.manual_user_ids | rec.group_ids.all_user_ids
+            if not users and rec.group_ids:
+                # An empty user_ids would make the filter visible to everyone.
+                users = self.env.ref("base.user_root")
+            rec.user_ids = users
